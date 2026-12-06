@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>مبيعات يومية — عرض الجوال</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#eef3f6;color:#12303f;font-size:16px}
+header{background:#1565c0;color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:19px}
+header .sub{font-size:12px;opacity:.9;margin-top:4px}
+main{padding:12px;max-width:760px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #b7c9d4;width:100%}
+button{background:#1565c0;color:#fff;border:0;font-weight:700;cursor:pointer}
+button.sec{background:#e3edf3;color:#12303f}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.big{font-size:26px;font-weight:800;color:#0b3d2e}
+.muted{color:#5b7585;font-size:13px}
+.err{color:#b71c1c;font-weight:700;font-size:14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid #e3ecf1;text-align:right}
+th{background:#e8f1f7;font-size:12px}
+td.n{text-align:left;direction:ltr;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;background:#e8f1f7;border-radius:8px;padding:2px 8px;font-size:12px;margin:2px}
+.stale{background:#fff4e5;color:#8a4b00;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><h1>مبيعات يومية — عرض فقط</h1><div class="sub" id="sub">لا توجد بيانات محمّلة</div></header>
+<main>
+<section id="setup" class="card hide">
+  <b>أول مرة: ربط الجوال</b>
+  <div class="muted">البيانات مش في الصفحة دي. الصفحة بتقرأها من مستودعك الخاص بالمفتاح اللي بتكتبه، والمفتاح بيتحفظ في جوالك بس.</div>
+  <label>مالك المستودع</label><input id="f-owner" dir="ltr" autocapitalize="off" value="mohamadalattar1974-cyber">
+  <label>اسم المستودع</label><input id="f-repo" dir="ltr" autocapitalize="off" value="mebayat-data">
+  <label>مفتاح القراءة فقط (token)</label><input id="f-pat" type="password" dir="ltr" autocomplete="off" autocapitalize="off">
+  <div style="height:10px"></div><button id="b-save">حفظ وعرض</button>
+  <div class="err" id="setup-err"></div>
+</section>
+<section id="app" class="hide">
+  <div class="card">
+    <div class="row">
+      <div><label style="margin-top:0">اليوم</label><input id="day" type="date" dir="ltr"></div>
+      <div style="display:flex;align-items:flex-end"><button id="b-refresh">تحديث</button></div>
+    </div>
+    <div id="stale"></div>
+  </div>
+  <div class="card"><div class="muted">إجمالي مبيعات اليوم</div><div class="big" id="tot">—</div><div id="bypay"></div><div class="muted" id="cnt"></div></div>
+  <div class="card"><b>الفواتير</b><div id="invs"></div></div>
+  <div class="card hide" id="retcard"><b>مرتجعات</b><div id="rets"></div></div>
+  <div class="card"><b>تحصيلات وسداد</b><div id="cols"></div></div>
+  <div class="card"><b>آخر ٧ أيام</b><div id="week"></div></div>
+  <div class="card"><b>بحث</b><input id="q" placeholder="رقم فاتورة أو جهة أو اسم" style="margin-top:8px"><div id="qres"></div></div>
+  <div class="card"><button class="sec" id="b-out">مسح المفتاح من هذا الجوال</button></div>
+</section>
+</main>
+<script>
+"use strict";
+(function(){
+var K="mb_mobile_cfg",$=function(i){return document.getElementById(i)},DATA=null;
+function cfg(){try{return JSON.parse(localStorage.getItem(K)||"null")}catch(e){return null}}
+function money(n){return (Math.round((+n||0)*100)/100).toLocaleString("en-US",{maximumFractionDigits:2})}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function el(t,txt,cls){var e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e}
+function b64d(b){var s=atob(b.replace(/\s/g,""));var a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new TextDecoder().decode(a)}
+function api(c,path){
+  return fetch("https://api.github.com/repos/"+encodeURIComponent(c.owner)+"/"+encodeURIComponent(c.repo)+"/contents/"+path,{cache:"no-store",headers:{"Authorization":"Bearer "+c.pat,"Accept":"application/vnd.github+json"}}).then(function(r){
+    if(r.status===404)return null;
+    if(r.status===401||r.status===403)throw new Error("المفتاح غير صالح أو منتهي، أو مالوش صلاحية على المستودع");
+    if(!r.ok)throw new Error("خطأ من GitHub ("+r.status+")");
+    return r.json()}).then(function(j){
+    if(!j)return null;
+    if(j.content&&j.encoding==="base64")return JSON.parse(b64d(j.content));
+    if(j.download_url)return fetch(j.download_url,{cache:"no-store",headers:{"Authorization":"Bearer "+c.pat}}).then(function(r){return r.json()});
+    throw new Error("رد غير متوقع")})
+}
+function fromState(w){
+  var s=w.state||{};
+  return {savedAt:w.savedAt,invoices:(s.invoices||[]).map(function(v){return{no:v.no,iso:v.iso,party:v.party,patient:v.patient,total:+v.total||0,payType:v.payType,ret:!!(v.salesReturn||v.payType==="مرتجع"),payEvents:(v.payEvents||[]).map(function(p){return{iso:p.iso,amount:+p.amount||0,method:p.method}})}})}
+}
+function load(){
+  var c=cfg();if(!c)return Promise.reject(new Error("no cfg"));
+  return api(c,"summary.json").then(function(j){if(j&&j.invoices)return j;return api(c,"state.json").then(function(w){if(!w)throw new Error("لا توجد بيانات مرفوعة بعد");return fromState(w)})})
+}
+function who(v){return v.party||v.patient||"—"}
+function table(head,rows){var t=el("table"),h=el("tr");head.forEach(function(x){h.appendChild(el("th",x))});t.appendChild(h);rows.forEach(function(r){var tr=el("tr");r.forEach(function(c,i){var td=el("td",c);if(i===r.length-1&&/^[\d,.]+$/.test(String(c)))td.className="n";tr.appendChild(td)});t.appendChild(tr)});return t}
+function fill(id,node){var e=$(id);e.textContent="";e.appendChild(node)}
+function render(){
+  if(!DATA)return;var day=$("day").value||iso(new Date());
+  var inv=DATA.invoices.filter(function(v){return v.iso===day&&!v.ret}).sort(function(a,b){return a.no-b.no});
+  var rets=DATA.invoices.filter(function(v){return v.iso===day&&v.ret});
+  var tot=inv.reduce(function(a,v){return a+v.total},0),by={};inv.forEach(function(v){by[v.payType]=(by[v.payType]||0)+v.total});
+  $("tot").textContent=money(tot);$("cnt").textContent="عدد الفواتير: "+inv.length;
+  var bp=$("bypay");bp.textContent="";Object.keys(by).forEach(function(k){bp.appendChild(el("span",k+": "+money(by[k]),"tag"))});
+  fill("invs",inv.length?table(["رقم","الجهة","النوع","المبلغ"],inv.map(function(v){return[v.no,who(v),v.payType||"",money(v.total)]})):el("div","لا توجد فواتير في هذا اليوم","muted"));
+  $("retcard").className=rets.length?"card":"card hide";
+  if(rets.length)fill("rets",table(["رقم","الجهة","المبلغ"],rets.map(function(v){return[v.no,who(v),money(v.total)]})));
+  var cols=[];DATA.invoices.forEach(function(v){(v.payEvents||[]).forEach(function(p){if(p.iso===day)cols.push([p.method||"نقدى",v.no,who(v),money(p.amount)])})});
+  fill("cols",cols.length?table(["الطريقة","فاتورة","الجهة","المبلغ"],cols):el("div","لا توجد تحصيلات في هذا اليوم","muted"));
+  var wk=[],d0=new Date(day+"T00:00:00");for(var i=0;i<7;i++){var d=new Date(d0);d.setDate(d.getDate()-i);var k=iso(d);var l=DATA.invoices.filter(function(v){return v.iso===k&&!v.ret});wk.push([k,l.length,money(l.reduce(function(a,v){return a+v.total},0))])}
+  fill("week",table(["اليوم","عدد","الإجمالي"],wk));
+  var sa=new Date(DATA.savedAt);$("sub").textContent="آخر رفع من المكتب: "+(isNaN(sa)?"؟":sa.toLocaleString("ar-EG"));
+  var age=(Date.now()-sa.getTime())/36e5,st=$("stale");st.textContent="";if(!isNaN(age)&&age>3){st.appendChild(el("div","تنبيه: آخر مزامنة من المكتب قبل "+Math.floor(age)+" ساعة. أي فاتورة بعدها مش ظاهرة.","stale"))}
+  query();
+}
+function query(){
+  var q=($("q").value||"").trim(),r=$("qres");r.textContent="";if(!q||!DATA)return;
+  var m=DATA.invoices.filter(function(v){return String(v.no)===q||(who(v)+" "+(v.patient||"")).indexOf(q)>-1}).sort(function(a,b){return String(b.iso).localeCompare(String(a.iso))||b.no-a.no}).slice(0,40);
+  r.appendChild(m.length?table(["رقم","التاريخ","الجهة","المبلغ"],m.map(function(v){return[v.no,v.iso,who(v),money(v.total)]})):el("div","لا نتائج","muted"))
+}
+function go(){
+  var c=cfg();
+  if(!c){$("setup").className="card";$("app").className="hide";return}
+  $("setup").className="card hide";$("app").className="";
+  if(!$("day").value)$("day").value=iso(new Date());
+  $("sub").textContent="جاري التحميل...";
+  load().then(function(j){DATA=j;render()}).catch(function(e){$("sub").textContent="تعذر التحميل: "+(e&&e.message||e)})
+}
+$("b-save").onclick=function(){
+  var c={owner:$("f-owner").value.trim(),repo:$("f-repo").value.trim(),pat:$("f-pat").value.trim()};
+  if(!/^[\w.-]+$/.test(c.owner)||!/^[\w.-]+$/.test(c.repo)||c.pat.length<20){$("setup-err").textContent="راجع المالك والمستودع والمفتاح";return}
+  localStorage.setItem(K,JSON.stringify(c));$("f-pat").value="";$("setup-err").textContent="";go()
+};
+$("b-refresh").onclick=go;$("day").onchange=render;$("q").oninput=query;
+$("b-out").onclick=function(){localStorage.removeItem(K);DATA=null;go()};
+window.__mob={go:go,render:render};
+go();
+})();
+</script>
+</body>
+</html>
