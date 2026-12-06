@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>إتمام التحديث</title>
+<style>
+body{font-family:Tahoma,Arial;background:#f5f7fa;display:flex;align-items:center;justify-content:center;min-height:90vh;margin:0}
+.card{background:#fff;border:1px solid #d0d7de;border-radius:12px;padding:28px 34px;max-width:520px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+h2{color:#0d47a1;margin:0 0 12px}
+p{color:#37474f;line-height:2}
+button.btn{display:inline-block;background:#1b5e20;color:#fff;padding:12px 28px;border-radius:8px;border:0;cursor:pointer;font-weight:700;font-size:18px;margin-top:10px;font-family:Tahoma,Arial}
+small{color:#78909c;display:block;margin-top:16px;line-height:1.9}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>جاري إتمام تحديث البرنامج...</h2>
+<p>خلال ثوانٍ البرنامج هيقفل ويفتح لوحده بالنسخة الجديدة.<br>متقفلش حاجة ومتعملش حاجة — استنى بس.</p>
+<form id="f" method="post" action="http://127.0.0.1:47251/__update_apply">
+<button class="btn" type="submit">لو ماحصلش حاجة اضغط هنا</button>
+</form>
+<small>مهم: البرنامج لازم يكون مفتوح على نفس الكمبيوتر، ويفضل يكون بانر التحديث ظاهر فيه.<br>لو ظهرت صفحة خطأ بعد الضغط — ده طبيعي، معناه إن البرنامج قفل عشان يكمل التحديث.<br>لو البرنامج قفل واتفتح تاني: تمام، التحديث خلص.</small>
+</div>
+<script>
+setTimeout(function(){document.getElementById('f').submit();},1500);
+</script>
+</body>
+</html>
